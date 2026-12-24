@@ -1,0 +1,1150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f6f7f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: dark)">
+<title>Router</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f7f9; --surface: #ffffff; --surface-2: #f7f8fa; --hover: #f1f3f6;
+  --border: #e3e7ed; --border-strong: #d1d6de;
+  --text: #1a1f36; --text-2: #525c6f; --text-3: #848d9e;
+  --accent: #635bff; --accent-hover: #5249f0; --accent-soft: #efeeff; --accent-ink: #4b44d6; --on-accent: #ffffff;
+  --shadow-sm: 0 1px 2px rgba(16, 24, 40, .05);
+  --shadow: 0 1px 2px rgba(16, 24, 40, .04), 0 3px 10px rgba(50, 50, 93, .06);
+  --shadow-lg: 0 12px 32px rgba(30, 34, 60, .16), 0 2px 6px rgba(30, 34, 60, .08);
+  --ring: 0 0 0 3px rgba(99, 91, 255, .28);
+  /* charts: validated pair (download / upload), muted trend, hairlines */
+  --viz-1: #635bff; --viz-2: #f47230; --viz-muted: #a3acb9; --grid: #eceef2; --axis: #c9ced6;
+  /* status (icon + label always ride along) */
+  --good-bg: #e7f6eb; --good-ink: #0d6b26; --good: #0aac23;
+  --warn-bg: #fff4d6; --warn-ink: #855000; --warn: #fbb315;
+  --serious-bg: #ffece2; --serious-ink: #9b3a0e; --serious: #f18a59;
+  --crit-bg: #fdecec; --crit-ink: #b42318; --crit: #dc3c3d;
+  --neutral-bg: #eef0f4; --neutral-ink: #4f566b;
+  --sidebar-w: 236px; --tabbar-h: 62px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #0b0e14; --surface: #141922; --surface-2: #181e28; --hover: #1d2430;
+    --border: #252c39; --border-strong: #333c4c;
+    --text: #e7eaf0; --text-2: #a7b0c0; --text-3: #7b8597;
+    --accent: #8b85ff; --accent-hover: #9d98ff; --accent-soft: rgba(139, 133, 255, .15); --accent-ink: #b9b5ff; --on-accent: #0b0e14;
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, .3);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 3px 12px rgba(0, 0, 0, .25);
+    --shadow-lg: 0 14px 36px rgba(0, 0, 0, .5);
+    --ring: 0 0 0 3px rgba(139, 133, 255, .35);
+    --viz-1: #8b85ff; --viz-2: #e76624; --viz-muted: #5d6678; --grid: #222936; --axis: #3a4354;
+    --good-bg: rgba(10, 172, 35, .14); --good-ink: #63d77e;
+    --warn-bg: rgba(251, 179, 21, .14); --warn-ink: #f5c451;
+    --serious-bg: rgba(241, 138, 89, .15); --serious-ink: #f5a57f;
+    --crit-bg: rgba(220, 60, 61, .17); --crit-ink: #f28b8b;
+    --neutral-bg: #222836; --neutral-ink: #b4bccb;
+  }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  -webkit-font-smoothing: antialiased; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 8px; }
+[hidden] { display: none !important; }
+svg { display: block; }
+
+/* ---------- shell ---------- */
+.sidebar { position: fixed; inset: 0 auto 0 0; width: var(--sidebar-w); background: var(--surface);
+  border-right: 1px solid var(--border); display: flex; flex-direction: column; padding: 18px 12px; z-index: 20; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 8px 18px; }
+.logo { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; color: #fff;
+  background: linear-gradient(135deg, #7a73ff, #5146e6); box-shadow: 0 2px 6px rgba(99, 91, 255, .35); }
+.brand b { display: block; font-size: 15px; letter-spacing: -.01em; }
+.brand span { display: block; font-size: 12px; color: var(--text-3); }
+.nav { display: flex; flex-direction: column; gap: 2px; }
+.nav a { display: flex; align-items: center; gap: 10px; height: 36px; padding: 0 10px; border-radius: 8px;
+  color: var(--text-2); text-decoration: none; font-weight: 500; }
+.nav a:hover { background: var(--hover); color: var(--text); }
+.nav a[aria-current="page"] { background: var(--accent-soft); color: var(--accent-ink); }
+.nav a svg { width: 18px; height: 18px; flex: none; }
+.side-foot { margin-top: auto; padding: 12px 8px 0; border-top: 1px solid var(--border); font-size: 12px; color: var(--text-3); }
+.side-foot .row1 { display: flex; align-items: center; gap: 8px; color: var(--text-2); font-weight: 500; margin-bottom: 2px; }
+
+.main { margin-left: var(--sidebar-w); min-height: 100vh; }
+.topbar { position: sticky; top: 0; z-index: 15; display: none; align-items: center; justify-content: space-between;
+  gap: 12px; padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px; background: var(--bg); background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: saturate(1.4) blur(12px); -webkit-backdrop-filter: saturate(1.4) blur(12px); border-bottom: 1px solid var(--border); }
+.topbar .brand { padding: 0; }
+.content { max-width: 1100px; margin: 0 auto; padding: 28px 32px 120px; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+.page-head h1 { margin: 0; font-size: 24px; line-height: 1.2; letter-spacing: -.02em; font-weight: 650; }
+.page-head p { margin: 4px 0 0; color: var(--text-2); }
+.tabbar { display: none; }
+
+@media (max-width: 959px) {
+  .sidebar { display: none; }
+  .main { margin-left: 0; }
+  .topbar { display: flex; }
+  .content { padding: 18px 16px calc(var(--tabbar-h) + 110px + env(safe-area-inset-bottom, 0px)); }
+  .page-head h1 { font-size: 21px; }
+  .tabbar { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;
+    height: calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px);
+    background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--border); }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    color: var(--text-3); text-decoration: none; font-size: 11px; font-weight: 500; }
+  .tabbar a svg { width: 22px; height: 22px; }
+  .tabbar a[aria-current="page"] { color: var(--accent); }
+}
+
+/* ---------- primitives ---------- */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); min-width: 0; }
+.card + .card, .stack > * + * { margin-top: 16px; }
+.card-h { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 16px 20px 0; }
+.card-h h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.005em; }
+.card-h .sub { width: 100%; margin-top: -6px; }
+.card-b { padding: 16px 20px 20px; }
+.card-f { padding: 12px 20px; border-top: 1px solid var(--border); color: var(--text-3); font-size: 12.5px; }
+.sub { color: var(--text-2); font-size: 13px; }
+.muted { color: var(--text-3); }
+.grid { display: grid; gap: 16px; }
+.g-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.span-2 { grid-column: span 2; }
+@media (max-width: 860px) { .g-2, .g-3 { grid-template-columns: minmax(0, 1fr); } .span-2 { grid-column: auto; } }
+.grid > .card + .card { margin-top: 0; }
+.mt { margin-top: 16px; }
+
+.badge { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 6px;
+  font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--neutral-bg); color: var(--neutral-ink); }
+.badge svg { width: 13px; height: 13px; }
+.b-good { background: var(--good-bg); color: var(--good-ink); } .b-good svg { color: var(--good); }
+.b-warning { background: var(--warn-bg); color: var(--warn-ink); } .b-warning svg { color: var(--warn); }
+.b-serious { background: var(--serious-bg); color: var(--serious-ink); } .b-serious svg { color: var(--serious); }
+.b-critical { background: var(--crit-bg); color: var(--crit-ink); } .b-critical svg { color: var(--crit); }
+.b-accent { background: var(--accent-soft); color: var(--accent-ink); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-3); flex: none; }
+.dot.good { background: var(--good); box-shadow: 0 0 0 3px var(--good-bg); }
+.dot.warning { background: var(--warn); box-shadow: 0 0 0 3px var(--warn-bg); }
+.dot.critical { background: var(--crit); box-shadow: 0 0 0 3px var(--crit-bg); }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 36px; padding: 0 14px;
+  border-radius: 8px; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text);
+  font-weight: 600; font-size: 13.5px; box-shadow: var(--shadow-sm); white-space: nowrap; transition: background .12s, border-color .12s; }
+.btn:hover { background: var(--hover); }
+.btn svg { width: 16px; height: 16px; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent);
+  box-shadow: 0 1px 1px rgba(0, 0, 0, .08), inset 0 1px 0 rgba(255, 255, 255, .14); }
+.btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+.btn-danger { color: var(--crit-ink); }
+.btn-danger.solid { background: var(--crit); border-color: var(--crit); color: #fff; }
+.btn-ghost { border-color: transparent; background: transparent; box-shadow: none; color: var(--accent-ink); padding: 0 8px; }
+.btn-ghost:hover { background: var(--accent-soft); }
+.btn-sm { height: 30px; padding: 0 10px; font-size: 13px; border-radius: 7px; }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.loading { position: relative; color: transparent !important; }
+.btn.loading::after { content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%;
+  border: 2px solid currentColor; border-color: var(--text-3) transparent var(--text-3) transparent; animation: spin .8s linear infinite; }
+.btn-primary.loading::after { border-color: #fff transparent #fff transparent; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+.seg { display: inline-flex; padding: 2px; gap: 2px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; }
+.seg button { height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font-size: 12.5px; font-weight: 600; }
+.seg button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow-sm), 0 0 0 1px var(--border); }
+
+.switch { display: inline-flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; font-weight: 500; text-align: left; }
+.switch i { width: 34px; height: 20px; border-radius: 99px; background: var(--border-strong); position: relative; flex: none; transition: background .15s; }
+.switch i::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .25); transition: transform .15s; }
+.switch[aria-checked="true"] i { background: var(--accent); }
+.switch[aria-checked="true"] i::after { transform: translateX(14px); }
+
+select.input { height: 34px; padding: 0 30px 0 10px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--surface);
+  box-shadow: var(--shadow-sm); appearance: none; -webkit-appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text-3) 50%), linear-gradient(135deg, var(--text-3) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 15px, calc(100% - 10px) 15px; background-size: 5px 5px; background-repeat: no-repeat; }
+
+.callout { display: flex; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); font-size: 13px; color: var(--text-2); }
+.callout svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.callout.warn svg { color: var(--warn); }
+.callout.crit { border-color: transparent; background: var(--crit-bg); color: var(--crit-ink); }
+.callout.crit svg { color: var(--crit); }
+.callout b { color: var(--text); }
+.callout.crit b { color: inherit; }
+
+.dl { display: grid; grid-template-columns: minmax(110px, 40%) 1fr; gap: 0; margin: 0; }
+.dl dt, .dl dd { margin: 0; padding: 9px 0; border-bottom: 1px solid var(--border); }
+.dl dt { color: var(--text-2); }
+.dl dd { font-weight: 500; text-align: right; overflow-wrap: anywhere; display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
+.dl dt:last-of-type, .dl dd:last-of-type { border-bottom: 0; padding-bottom: 0; }
+.mono { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* ---------- overview ---------- */
+.conn { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 20px; }
+.conn-main { display: flex; gap: 14px; align-items: center; min-width: 0; }
+.conn-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent-ink); flex: none; }
+.conn-icon svg { width: 22px; height: 22px; }
+.conn h2 { margin: 0; font-size: 18px; letter-spacing: -.01em; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.conn .meta { color: var(--text-2); margin-top: 2px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.chip { font-size: 12px; padding: 2px 8px; border-radius: 6px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); }
+.chip b { color: var(--text); font-weight: 600; }
+
+.hero { display: flex; align-items: flex-end; gap: 28px; flex-wrap: wrap; padding: 4px 20px 0; }
+.hero .label { font-size: 13px; color: var(--text-2); display: flex; align-items: center; gap: 6px; }
+.hero .fig { font-size: 48px; line-height: 1.05; font-weight: 650; letter-spacing: -.03em; }
+.hero .fig small { font-size: 16px; font-weight: 600; color: var(--text-2); letter-spacing: 0; margin-left: 4px; }
+.hero .fig2 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; padding-bottom: 5px; }
+.hero .fig2 small { font-size: 13px; color: var(--text-2); font-weight: 600; margin-left: 3px; }
+.key { display: inline-block; width: 14px; height: 2px; border-radius: 2px; vertical-align: middle; }
+.k1 { background: var(--viz-1); } .k2 { background: var(--viz-2); }
+.legend { display: flex; gap: 14px; font-size: 12.5px; color: var(--text-2); align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+
+.chart { position: relative; width: 100%; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.chart svg text { font-size: 11px; fill: var(--text-3); font-variant-numeric: tabular-nums; }
+.chart .gl { stroke: var(--grid); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .ax { stroke: var(--axis); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.chart .s1 { stroke: var(--viz-1); } .chart .s2 { stroke: var(--viz-2); } .chart .sm { stroke: var(--viz-muted); }
+.chart .a1 { fill: var(--viz-1); opacity: .10; }
+.chart .dt { stroke: var(--surface); stroke-width: 2; }
+.chart .d1 { fill: var(--viz-1); } .chart .d2 { fill: var(--viz-2); } .chart .da { fill: var(--accent); }
+.chart .xh { stroke: var(--text-3); stroke-width: 1; shape-rendering: crispEdges; }
+.chart .el { font-size: 11.5px; fill: var(--text-2); font-weight: 600; }
+.chart .empty { position: absolute; inset: 0; display: grid; place-items: center; color: var(--text-3); font-size: 13px; }
+.tip { position: absolute; pointer-events: none; z-index: 5; min-width: 120px; padding: 8px 10px; border-radius: 8px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg); font-size: 12px; }
+.tip .t { color: var(--text-3); margin-bottom: 4px; }
+.tip .r { display: flex; align-items: center; gap: 7px; white-space: nowrap; }
+.tip .r b { font-size: 13px; font-variant-numeric: tabular-nums; }
+.tip .r span { color: var(--text-2); }
+.chart-pad { padding: 8px 12px 14px 8px; }
+
+.tile { padding: 16px 18px; display: flex; flex-direction: column; gap: 6px; }
+.tile .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tile .label { font-size: 13px; color: var(--text-2); font-weight: 500; }
+.tile .val { font-size: 26px; font-weight: 650; letter-spacing: -.02em; line-height: 1.15; }
+.tile .val small { font-size: 13px; font-weight: 600; color: var(--text-2); margin-left: 3px; letter-spacing: 0; }
+.tile .cap { font-size: 12px; color: var(--text-3); }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.stats > div { padding: 16px 20px; }
+.stats > div + div { border-left: 1px solid var(--border); }
+.stats .label { font-size: 13px; color: var(--text-2); }
+.stats .val { font-size: 22px; font-weight: 650; letter-spacing: -.015em; margin-top: 2px; }
+.stats .val small { font-size: 13px; color: var(--text-2); font-weight: 600; margin-left: 3px; }
+@media (max-width: 520px) {
+  .stats { grid-template-columns: 1fr; }
+  .stats > div + div { border-left: 0; border-top: 1px solid var(--border); }
+  .stats > div { padding: 12px 20px; display: flex; justify-content: space-between; align-items: baseline; }
+}
+
+.list { list-style: none; margin: 0; padding: 0; }
+.list li { display: flex; align-items: center; gap: 12px; padding: 12px 20px; border-top: 1px solid var(--border); }
+.list li:first-child { border-top: 0; }
+.avatar { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); flex: none; }
+.avatar svg { width: 17px; height: 17px; }
+.li-main { min-width: 0; flex: 1; }
+.li-main b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li-main span { display: block; color: var(--text-3); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.li-side { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; text-align: right; flex: none; font-size: 12.5px; color: var(--text-3); }
+
+/* ---------- bands ---------- */
+.modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.opt { position: relative; text-align: left; padding: 12px 14px 12px 38px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
+.opt:hover { border-color: var(--border-strong); }
+.opt b { display: block; font-weight: 600; }
+.opt span { display: block; font-size: 12.5px; color: var(--text-3); }
+.opt::before { content: ""; position: absolute; left: 14px; top: 15px; width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--border-strong); background: var(--surface); }
+.opt[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.opt[aria-checked="true"]::before { border: 4.5px solid var(--accent); }
+.bands { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; }
+.band { position: relative; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
+.band:hover { border-color: var(--border-strong); }
+.band b { display: block; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.band span { display: block; font-size: 12px; color: var(--text-3); }
+.band .ck { position: absolute; top: 9px; right: 9px; width: 16px; height: 16px; border-radius: 5px; border: 1.5px solid var(--border-strong); display: grid; place-items: center; }
+.band .ck svg { width: 11px; height: 11px; color: #fff; opacity: 0; }
+.band[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.band[aria-pressed="true"] .ck { background: var(--accent); border-color: var(--accent); }
+.band[aria-pressed="true"] .ck svg { opacity: 1; }
+.band .serving { display: inline-flex; align-items: center; gap: 4px; margin-top: 6px; font-size: 11px; font-weight: 600; color: var(--good-ink); }
+.band .serving::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
+.bands.off .band { opacity: .45; }
+.savebar { position: fixed; z-index: 30; left: calc(50% + var(--sidebar-w) / 2); transform: translateX(-50%); bottom: 20px;
+  display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 16px; border-radius: 12px; background: var(--text); color: var(--bg);
+  box-shadow: var(--shadow-lg); width: min(560px, calc(100% - var(--sidebar-w) - 32px)); }
+.savebar .msg { flex: 1; font-weight: 600; font-size: 13.5px; min-width: 0; }
+.savebar .msg span { display: block; font-weight: 400; opacity: .7; font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.savebar .btn { box-shadow: none; }
+.savebar .btn:not(.btn-primary) { background: transparent; color: var(--bg); border-color: color-mix(in srgb, var(--bg) 30%, transparent); }
+@media (max-width: 959px) {
+  .savebar { left: 12px; right: 12px; transform: none; width: auto; bottom: calc(var(--tabbar-h) + 10px + env(safe-area-inset-bottom, 0px)); }
+}
+
+/* ---------- scan ---------- */
+.progress { height: 6px; border-radius: 99px; background: var(--accent-soft); overflow: hidden; }
+.progress i { display: block; height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width .5s ease; }
+.ranks { list-style: none; margin: 0; padding: 0; }
+.ranks li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: 6px 14px; align-items: center; padding: 12px 20px; border-top: 1px solid var(--border); }
+.ranks li:first-child { border-top: 0; }
+.ranks .name b { display: block; font-weight: 650; }
+.ranks .name span { font-size: 12px; color: var(--text-3); }
+.meter { height: 8px; border-radius: 99px; background: var(--accent-soft); overflow: hidden; }
+.meter i { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.ranks .score { font-weight: 650; font-size: 15px; text-align: right; min-width: 36px; }
+.ranks .detail { grid-column: 2 / 4; font-size: 12.5px; color: var(--text-3); display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
+.ranks .detail .btn { margin-left: auto; }
+.ranks li.none .meter { background: var(--surface-2); }
+@media (max-width: 520px) {
+  .ranks li { grid-template-columns: 70px minmax(0, 1fr) auto; padding: 12px 16px; }
+  .ranks .detail { grid-column: 1 / 4; }
+}
+.opts { display: flex; gap: 12px 22px; flex-wrap: wrap; align-items: center; }
+.opts label.f { display: flex; flex-direction: column; gap: 6px; font-size: 12.5px; color: var(--text-2); font-weight: 500; }
+.small-bands { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); }
+.small-bands .band { padding: 8px 10px; }
+.small-bands .band b { font-size: 14px; }
+.small-bands .band span { font-size: 11px; }
+.small-bands .band .ck { top: 8px; right: 8px; width: 14px; height: 14px; }
+
+.tm { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tbl th { text-align: left; font-weight: 500; color: var(--text-3); font-size: 12px; padding: 8px 20px; border-bottom: 1px solid var(--border); }
+.tbl td { padding: 8px 20px; border-bottom: 1px solid var(--border); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl-wrap { overflow-x: auto; max-height: 320px; overflow-y: auto; }
+
+.toast { position: fixed; z-index: 50; right: 20px; top: 20px; max-width: min(420px, calc(100% - 32px)); display: flex; gap: 10px; align-items: flex-start;
+  padding: 12px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow-lg); font-size: 13.5px; animation: pop .18s ease-out; }
+.toast svg { width: 16px; height: 16px; flex: none; margin-top: 2px; }
+.toast.good svg { color: var(--good); } .toast.crit svg { color: var(--crit); }
+@keyframes pop { from { transform: translateY(-6px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (max-width: 959px) { .toast { top: auto; right: 16px; left: 16px; max-width: none; bottom: calc(var(--tabbar-h) + 12px + env(safe-area-inset-bottom, 0px)); } }
+.empty-state { padding: 28px 20px; text-align: center; color: var(--text-3); }
+.temp-row { display: grid; grid-template-columns: 90px minmax(0, 1fr) 52px; gap: 12px; align-items: center; padding: 8px 0; }
+.temp-row .meter i.warn { background: var(--warn); } .temp-row .meter i.crit { background: var(--crit); }
+.temp-row b { text-align: right; font-weight: 600; }
+.danger-row { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding: 16px 20px; border-top: 1px solid var(--border); }
+.danger-row:first-child { border-top: 0; }
+.danger-row b { display: block; font-weight: 600; }
+.danger-row span { color: var(--text-2); font-size: 13px; }
+.fade { opacity: .55; transition: opacity .2s; }
+</style>
+</head>
+<body>
+
+<aside class="sidebar" aria-label="Main">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor"/></svg></div>
+    <div><b>Router</b><span>ZTE MC801A</span></div>
+  </div>
+  <nav class="nav" id="sideNav"></nav>
+  <div class="side-foot">
+    <div class="row1"><span class="dot" id="sideDot"></span><span id="sideState">Connecting…</span></div>
+    <div id="sideMeta">192.168.0.1</div>
+  </div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1.2" fill="currentColor"/></svg></div>
+      <div><b>Router</b><span>ZTE MC801A</span></div>
+    </div>
+    <span class="badge" id="topBadge">…</span>
+  </header>
+
+  <div class="content">
+    <div id="unreachable" class="callout crit" hidden style="margin-bottom:16px"></div>
+
+    <!-- OVERVIEW -->
+    <section data-page="overview">
+      <div class="page-head">
+        <div><h1>Overview</h1><p id="ovSub">Live view of your mobile connection</p></div>
+      </div>
+
+      <div class="card">
+        <div class="conn">
+          <div class="conn-main">
+            <div class="conn-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 20V10"/><path d="M8 7a5.5 5.5 0 0 1 8 0M5.2 4.3a9.5 9.5 0 0 1 13.6 0"/><circle cx="12" cy="9.5" r="1.4" fill="currentColor"/></svg></div>
+            <div style="min-width:0">
+              <h2><span id="ovOperator">—</span><span class="badge" id="ovBadge">…</span></h2>
+              <div class="meta" id="ovMeta">—</div>
+              <div class="chips" id="ovChips"></div>
+            </div>
+          </div>
+          <div class="actions">
+            <button class="btn" id="ovReconnect"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M20 11a8 8 0 0 0-14.5-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.5 4.5L20 16M20 20v-4h-4"/></svg>Reconnect</button>
+            <a class="btn btn-primary" href="#/bands" style="text-decoration:none">Change bands</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt">
+        <div class="card-h">
+          <h2>Throughput</h2>
+          <div class="actions">
+            <div class="legend" aria-hidden="true"><span><i class="key k1"></i>Download</span><span><i class="key k2"></i>Upload</span></div>
+            <div class="seg" role="group" aria-label="View">
+              <button data-view="chart" aria-pressed="true">Chart</button><button data-view="table" aria-pressed="false">Table</button>
+            </div>
+          </div>
+        </div>
+        <div class="hero">
+          <div><div class="label"><i class="key k1"></i>Download now</div><div class="fig" id="heroDown">—</div></div>
+          <div><div class="label"><i class="key k2"></i>Upload now</div><div class="fig2" id="heroUp">—</div></div>
+        </div>
+        <div class="chart-pad" id="thrChartWrap"><div class="chart" id="thrChart" style="height:210px"></div></div>
+        <div class="tbl-wrap" id="thrTable" hidden></div>
+        <div class="card-f">Last 10 minutes, sampled every 3 seconds. Includes traffic from every device on the router.</div>
+      </div>
+
+      <div class="grid g-3 mt" id="sigTiles"></div>
+      <div class="card mt" id="nrCard" hidden></div>
+
+      <div class="grid g-2 mt">
+        <div class="card">
+          <div class="card-h"><h2>Data this month</h2><span class="sub" id="usageSession"></span></div>
+          <div class="stats" id="usageStats" style="margin-top:6px"></div>
+        </div>
+        <div class="card">
+          <div class="card-h"><h2>Devices</h2><a class="btn btn-ghost btn-sm" href="#/devices" style="text-decoration:none">View all</a></div>
+          <ul class="list" id="ovDevices" style="margin-top:8px"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- BANDS -->
+    <section data-page="bands" hidden>
+      <div class="page-head">
+        <div><h1>Bands</h1><p>Choose which networks the router may use. Changes apply when you press Apply.</p></div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Network mode</h2></div>
+        <div class="card-b"><div class="modes" id="modeOpts" role="radiogroup" aria-label="Network mode"></div></div>
+      </div>
+      <div class="card">
+        <div class="card-h">
+          <h2>4G LTE bands</h2>
+          <div class="actions"><button class="btn btn-ghost btn-sm" id="lteAll">Select all</button><button class="btn btn-ghost btn-sm" id="lteNone">Clear</button></div>
+        </div>
+        <div class="card-b"><div class="bands" id="lteGrid"></div></div>
+        <div class="card-f">Locking a single band stops the router combining bands. If two bands both score well, locking both is often faster.</div>
+      </div>
+      <div class="card">
+        <div class="card-h">
+          <h2>5G NR bands</h2>
+          <button class="switch" id="nrAny" role="switch" aria-checked="true"><i></i>Any band</button>
+        </div>
+        <div class="card-b"><div class="bands" id="nrGrid"></div></div>
+        <div class="card-f">5G is only used when the network mode allows it.</div>
+      </div>
+      <div class="card">
+        <div class="card-h"><h2>Saved setups</h2><span class="sub">One per SIM, so swapping SIMs is one tap.</span></div>
+        <ul class="list" id="profileList" style="margin-top:10px"></ul>
+        <div class="card-f actions" style="justify-content:space-between">
+          <span id="profileHint">Save the applied setup for the SIM in the router.</span>
+          <button class="btn btn-sm" id="saveProfile">Save for this SIM</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCAN -->
+    <section data-page="scan" hidden>
+      <div class="page-head">
+        <div><h1>Band scan</h1><p>Tests each band in turn, measures the signal, and ranks them.</p></div>
+      </div>
+      <div class="card" id="scanSetup">
+        <div class="card-h">
+          <h2>Bands to test</h2>
+          <div class="actions"><button class="btn btn-ghost btn-sm" id="scanAll">Select all</button><button class="btn btn-ghost btn-sm" id="scanNone">Clear</button></div>
+        </div>
+        <div class="card-b">
+          <div class="bands small-bands" id="scanGrid"></div>
+          <div class="opts mt">
+            <label class="f">Time per band
+              <div class="seg" id="dwellSeg" role="group" aria-label="Seconds per band">
+                <button data-dwell="20">20 s</button><button data-dwell="30">30 s</button><button data-dwell="45">45 s</button><button data-dwell="60">60 s</button>
+              </div>
+            </label>
+            <label class="f">When done
+              <select class="input" id="scanFinish"><option value="best">Lock the best band</option><option value="restore">Restore current settings</option></select>
+            </label>
+            <button class="switch" id="scan5g" role="switch" aria-checked="true" style="margin-top:20px"><i></i>Also check for 5G</button>
+          </div>
+          <div class="callout warn mt">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>
+            <div><b>Internet will drop on and off for about <span id="scanEta">6</span> minutes.</b> This page keeps working because it talks to the router over Wi-Fi. Keep Termux open until it finishes.</div>
+          </div>
+        </div>
+        <div class="card-f actions" style="justify-content:flex-end"><button class="btn btn-primary" id="scanStart">Start scan</button></div>
+      </div>
+
+      <div class="card" id="scanRun" hidden>
+        <div class="card-h"><h2 id="scanTitle">Scanning…</h2><button class="btn btn-sm" id="scanStop">Stop</button></div>
+        <div class="card-b">
+          <div class="tm"><span id="scanStep" class="sub">Starting</span><span id="scanCount" class="muted tnum"></span></div>
+          <div class="progress" style="margin-top:8px"><i id="scanBar"></i></div>
+          <div class="sub mt" id="scanLive"></div>
+        </div>
+      </div>
+
+      <div class="card" id="scanResults" hidden></div>
+
+      <div class="card">
+        <div class="card-h"><h2>Past scans</h2></div>
+        <ul class="list" id="pastScans" style="margin-top:8px"></ul>
+      </div>
+    </section>
+
+    <!-- DEVICES -->
+    <section data-page="devices" hidden>
+      <div class="page-head">
+        <div><h1>Devices</h1><p id="devSub">Connected to the router right now</p></div>
+      </div>
+      <div class="card"><ul class="list" id="devList"></ul></div>
+    </section>
+
+    <!-- SYSTEM -->
+    <section data-page="system" hidden>
+      <div class="page-head">
+        <div><h1>System</h1><p>Router, SIM and Wi-Fi details</p></div>
+      </div>
+      <div class="grid g-2">
+        <div class="card"><div class="card-h"><h2>Router</h2></div><div class="card-b"><dl class="dl" id="sysRouter"></dl></div></div>
+        <div class="card"><div class="card-h"><h2>SIM &amp; mobile network</h2></div><div class="card-b"><dl class="dl" id="sysSim"></dl></div></div>
+        <div class="card"><div class="card-h"><h2>Temperatures</h2></div><div class="card-b" id="sysTemps"></div></div>
+        <div class="card"><div class="card-h"><h2>Wi-Fi</h2></div><div class="card-b"><dl class="dl" id="sysWifi"></dl></div></div>
+      </div>
+      <div class="card mt">
+        <div class="card-h"><h2>Actions</h2></div>
+        <div style="margin-top:8px">
+          <div class="danger-row">
+            <div><b>Reconnect mobile data</b><span>Drops the internet for a few seconds and attaches again.</span></div>
+            <button class="btn" id="sysReconnect">Reconnect</button>
+          </div>
+          <div class="danger-row">
+            <div><b>Reboot router</b><span>Wi-Fi and internet go down for about a minute.</span></div>
+            <div class="actions" id="rebootBox"><button class="btn btn-danger" id="rebootAsk">Reboot</button></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<nav class="tabbar" id="tabNav" aria-label="Main"></nav>
+<div class="savebar" id="savebar" hidden>
+  <div class="msg">Unsaved changes<span id="saveSummary"></span></div>
+  <button class="btn btn-sm" id="discard">Discard</button>
+  <button class="btn btn-sm btn-primary" id="apply">Apply</button>
+</div>
+<div class="toast" id="toast" hidden role="status"></div>
+
+<script>
+"use strict";
+// ---------- constants ----------
+const LTE_INFO = { 1: ["2100", "FDD"], 3: ["1800", "FDD"], 5: ["850", "FDD"], 7: ["2600", "FDD"], 8: ["900", "FDD"], 20: ["800", "FDD"],
+  28: ["700", "FDD"], 32: ["1500", "SDL"], 38: ["2600", "TDD"], 40: ["2300", "TDD"], 41: ["2500", "TDD"], 42: ["3500", "TDD"], 43: ["3700", "TDD"] };
+const NR_INFO = { 1: "2100", 3: "1800", 7: "2600", 8: "900", 20: "800", 28: "700", 38: "2600", 40: "2300", 41: "2500", 77: "3700", 78: "3500", 79: "4700" };
+const MODE_INFO = {
+  WL_AND_5G: ["Automatic", "5G when available, else 4G/3G"],
+  LTE_AND_5G: ["5G NSA", "4G anchor with 5G on top"],
+  Only_5G: ["5G SA only", "Standalone 5G, no 4G"],
+  Only_LTE: ["4G only", "Never use 5G or 3G"],
+  WCDMA_AND_LTE: ["4G / 3G", "No 5G"],
+  Only_WCDMA: ["3G only", "Legacy, slowest"],
+};
+const PAGES = [
+  ["overview", "Overview", '<path d="M3 13h4l3-8 4 14 3-6h4"/>'],
+  ["bands", "Bands", '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'],
+  ["scan", "Scan", '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 18.5 5.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/>'],
+  ["devices", "Devices", '<rect x="3" y="4" width="13" height="10" rx="1.5"/><path d="M7 18h5"/><rect x="16" y="9" width="5" height="11" rx="1.2"/>'],
+  ["system", "System", '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>'],
+];
+const I = {
+  good: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',
+  warning: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>',
+  critical: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="m9 9 6 6M15 9l-6 6"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5 9-10"/></svg>',
+  phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 17.5h2"/></svg>',
+  laptop: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M3 19h18"/></svg>',
+  sim: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M7 3h7l4 4v14H7z"/><rect x="9.5" y="11" width="6" height="6" rx="1"/></svg>',
+  scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12 18.5 5.5"/></svg>',
+};
+I.serious = I.warning;
+
+// ---------- state ----------
+const app = {
+  live: null, details: null, hist: [], profiles: {}, scan: {}, lteBands: Object.keys(LTE_INFO).map(Number),
+  lastT: 0, reachable: true, error: null, updated: 0,
+  sel: { mode: null, lte: new Set(), nrAny: true, nr: new Set() },
+  view: "chart", scanSel: new Set([1, 3, 7, 8, 20, 28, 38, 40, 41]), dwell: 30, check5g: true,
+  pastScans: [], shownScan: null, wasScanning: false, page: "overview",
+};
+
+// ---------- utils ----------
+const $ = id => document.getElementById(id);
+function setHTML(el, html) { if (el._html !== html) { el.innerHTML = html; el._html = html; } }
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmtMbps = v => v == null ? "—" : v < 10 ? v.toFixed(1) : String(Math.round(v));
+const fmtNum = (v, d = 0) => v == null ? "—" : (v < 0 ? "−" : "") + Math.abs(v).toFixed(d);
+function fmtBytes(b) {
+  if (b == null) return ["—", ""];
+  if (b >= 1e12) return [(b / 1e12).toFixed(2), "TB"];
+  if (b >= 1e9) return [(b / 1e9).toFixed(1), "GB"];
+  if (b >= 1e6) return [(b / 1e6).toFixed(0), "MB"];
+  return [(b / 1e3).toFixed(0), "KB"];
+}
+function fmtDur(s) {
+  if (s == null) return "—";
+  if (s < 60) return `${s} s`;
+  const m = Math.floor(s / 60), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  if (h < 1) return `${m} min`;
+  if (d < 1) return `${h} h ${m % 60} min`;
+  return `${d} d ${h % 24} h`;
+}
+const fmtClock = (ms, sec) => new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", ...(sec ? { second: "2-digit" } : {}) });
+const fmtDate = iso => { const d = new Date(iso); return isNaN(d) ? iso : d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }); };
+const cap = t => t ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+const lteLabel = b => `B${b}`;
+const lteSub = b => LTE_INFO[b] ? `${LTE_INFO[b][0]} MHz` : "";
+const setsEqual = (a, b) => a.size === b.size && [...a].every(x => b.has(x));
+
+function grade(kind, v) {
+  if (v == null) return { level: "neutral", label: "No signal" };
+  const t = { rsrp: [-80, -90, -100, -110], rsrq: [-10, -15, -20, -99], sinr: [20, 13, 0, -99] }[kind];
+  if (v >= t[0]) return { level: "good", label: "Excellent" };
+  if (v >= t[1]) return { level: "good", label: "Good" };
+  if (v >= t[2]) return { level: "warning", label: "Fair" };
+  if (v >= t[3]) return { level: "serious", label: "Weak" };
+  return { level: "critical", label: "Poor" };
+}
+const badge = (level, label) => `<span class="badge b-${level}">${I[level] || ""}${esc(label)}</span>`;
+
+let toastTimer;
+function toast(msg, kind = "good") {
+  const t = $("toast");
+  t.className = "toast " + kind;
+  t.innerHTML = (kind === "crit" ? I.critical : I.good) + `<div>${esc(msg)}</div>`;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.hidden = true, kind === "crit" ? 7000 : 4000);
+}
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || "Request failed");
+  return j;
+}
+async function withBusy(btn, fn) {
+  btn.disabled = true; btn.classList.add("loading");
+  try { await fn(); } catch (e) { toast(e.message, "crit"); }
+  finally { btn.disabled = false; btn.classList.remove("loading"); }
+}
+
+// ---------- charts ----------
+function niceMax(v) {
+  if (!(v > 0)) return 1;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 1.5, 2, 2.5, 3, 4, 5, 6, 8, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+function segments(values, x, y) {
+  const segs = []; let cur = [];
+  values.forEach((v, i) => { if (v == null) { if (cur.length) segs.push(cur); cur = []; } else cur.push([x(i), y(v), i]); });
+  if (cur.length) segs.push(cur);
+  return segs;
+}
+// cfg: { times, series:[{name, cls, dot, values}], height, compact, zero, minSpan, fmt, unit, area, endLabels, label }
+function drawChart(el, cfg) {
+  el._cfg = cfg;
+  const W = Math.max(160, el.clientWidth), H = cfg.height, c = cfg.compact, n = cfg.times.length;
+  const L = c ? 4 : 40, R = c ? 8 : (cfg.endLabels ? 40 : 10), T = c ? 7 : 10, B = c ? 7 : 24;
+  const pw = W - L - R, ph = H - T - B;
+  const all = cfg.series.flatMap(s => s.values).filter(v => v != null);
+  if (n < 2 || !all.length) {
+    el._geo = null;
+    el.innerHTML = `<div class="empty">${n < 2 ? "Collecting data…" : "No signal in this window"}</div>`;
+    return;
+  }
+  let lo, hi;
+  if (cfg.zero) { lo = 0; hi = niceMax(Math.max(...all, cfg.minTop || 1)); }
+  else {
+    lo = Math.min(...all); hi = Math.max(...all);
+    const span = cfg.minSpan || 4;
+    if (hi - lo < span) { const m = (hi + lo) / 2; lo = m - span / 2; hi = m + span / 2; }
+    const pad = (hi - lo) * 0.12; lo -= pad; hi += pad;
+  }
+  const x = i => L + i * (pw / (n - 1));
+  const y = v => T + ph - (v - lo) / (hi - lo) * ph;
+  el._geo = { L, pw, T, ph, x, y, n, W, H };
+  let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(cfg.label || "")}">`;
+  if (!c) {
+    for (const tv of [0, hi / 2, hi]) {
+      const ty = Math.round(y(tv)) + .5;
+      s += `<line class="${tv === 0 ? "ax" : "gl"}" x1="${L}" x2="${L + pw}" y1="${ty}" y2="${ty}"/>`;
+      s += `<text x="${L - 8}" y="${ty + 3.5}" text-anchor="end">${Number.isInteger(tv) ? tv : tv.toFixed(1)}</text>`;
+    }
+    s += `<text x="${L}" y="${H - 6}">${fmtClock(cfg.times[0])}</text>`;
+    s += `<text x="${L + pw}" y="${H - 6}" text-anchor="end">now</text>`;
+  }
+  cfg.series.forEach((ser, si) => {
+    const segs = segments(ser.values, x, y);
+    if (cfg.area && si === 0) for (const g of segs) {
+      if (g.length < 2) continue;
+      const base = y(lo);
+      s += `<path class="a1" d="M${g[0][0]},${base} ${g.map(p => `L${p[0]},${p[1]}`).join(" ")} L${g[g.length - 1][0]},${base}Z"/>`;
+    }
+    for (const g of segs) s += `<path class="ln ${ser.cls}" d="${g.map((p, k) => (k ? "L" : "M") + p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" ")}"/>`;
+  });
+  // end dots + selective end labels (dropped when they would collide)
+  const ends = cfg.series.map(ser => { for (let i = n - 1; i >= 0; i--) if (ser.values[i] != null) return { i, v: ser.values[i] }; return null; });
+  const ys = ends.map(e => e ? y(e.v) : null);
+  const collide = ys.length > 1 && ys[0] != null && ys[1] != null && Math.abs(ys[0] - ys[1]) < 14;
+  cfg.series.forEach((ser, si) => {
+    const e = ends[si]; if (!e) return;
+    s += `<circle class="dt ${ser.dot}" cx="${x(e.i)}" cy="${y(e.v)}" r="4"/>`;
+    if (cfg.endLabels && !collide) s += `<text class="el" x="${x(e.i) + 8}" y="${y(e.v) + 4}">${cfg.fmt(e.v)}</text>`;
+  });
+  s += `<g class="hov"></g></svg><div class="tip" hidden></div>`;
+  el.innerHTML = s;
+  if (el._hover != null) showHover(el, el._hover);
+  if (!el._bound) bindHover(el);
+}
+function showHover(el, i) {
+  const cfg = el._cfg, g = el._geo, hov = el.querySelector(".hov"); if (!g || !hov) return;
+  i = Math.max(0, Math.min(g.n - 1, i)); el._hover = i;
+  const hx = g.x(i);
+  let h = `<line class="xh" x1="${Math.round(hx) + .5}" x2="${Math.round(hx) + .5}" y1="${g.T}" y2="${g.T + g.ph}"/>`;
+  cfg.series.forEach(ser => { const v = ser.values[i]; if (v != null) h += `<circle class="dt ${ser.dot}" cx="${hx}" cy="${g.y(v)}" r="4.5"/>`; });
+  hov.innerHTML = h;
+  const tip = el.querySelector(".tip");
+  tip.replaceChildren();
+  const t = document.createElement("div"); t.className = "t"; t.textContent = fmtClock(cfg.times[i], true); tip.append(t);
+  cfg.series.forEach(ser => {
+    const r = document.createElement("div"); r.className = "r";
+    const k = document.createElement("i"); k.className = "key " + (ser.key || "k1"); if (!ser.key) k.style.background = "var(--accent)";
+    const b = document.createElement("b"); b.textContent = ser.values[i] == null ? "—" : `${cfg.fmt(ser.values[i])} ${cfg.unit}`;
+    const sp = document.createElement("span"); sp.textContent = ser.name;
+    r.append(k, b, sp); tip.append(r);
+  });
+  tip.hidden = false;
+  const tw = tip.offsetWidth, left = hx + 12 + tw > g.W ? hx - 12 - tw : hx + 12;
+  tip.style.left = Math.max(0, left) + "px"; tip.style.top = (cfg.compact ? -8 : 4) + "px";
+}
+function hideHover(el) { el._hover = null; const h = el.querySelector(".hov"); if (h) h.innerHTML = ""; const t = el.querySelector(".tip"); if (t) t.hidden = true; }
+function bindHover(el) {
+  el._bound = true; el.tabIndex = 0;
+  const idx = e => { const g = el._geo; if (!g) return null; const r = el.getBoundingClientRect(); return Math.round((e.clientX - r.left - g.L) / (g.pw / (g.n - 1))); };
+  el.addEventListener("pointermove", e => { const i = idx(e); if (i != null) showHover(el, i); });
+  el.addEventListener("pointerdown", e => { const i = idx(e); if (i != null) showHover(el, i); });
+  el.addEventListener("pointerleave", () => hideHover(el));
+  el.addEventListener("blur", () => hideHover(el));
+  el.addEventListener("keydown", e => {
+    const g = el._geo; if (!g) return;
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); showHover(el, (el._hover ?? g.n - 1) + (e.key === "ArrowLeft" ? -1 : 1)); }
+    if (e.key === "Escape") hideHover(el);
+  });
+}
+
+// ---------- navigation ----------
+function navHTML(tab) {
+  return PAGES.map(([id, name, path]) =>
+    `<a href="#/${id}" data-nav="${id}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${path}</svg>${tab ? `<span>${name}</span>` : name}</a>`).join("");
+}
+$("sideNav").innerHTML = navHTML(false);
+$("tabNav").innerHTML = navHTML(true);
+function route() {
+  const p = (location.hash.replace(/^#\/?/, "") || "overview");
+  app.page = PAGES.some(x => x[0] === p) ? p : "overview";
+  document.querySelectorAll("[data-page]").forEach(s => s.hidden = s.dataset.page !== app.page);
+  document.querySelectorAll("[data-nav]").forEach(a => { if (a.dataset.nav === app.page) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  document.title = (PAGES.find(x => x[0] === app.page)[1]) + " · Router";
+  if (app.page === "scan") loadPastScans();
+  window.scrollTo(0, 0);
+  render();
+}
+window.addEventListener("hashchange", route);
+
+// ---------- rendering ----------
+function connState() {
+  if (!app.reachable || (app.error && !app.live)) return { level: "critical", text: "Router unreachable", dot: "critical" };
+  const s = app.live; if (!s) return { level: "neutral", text: "Connecting…", dot: "" };
+  if (s.connected) return { level: "good", text: "Online", dot: "good" };
+  if ((s.ppp_status || "").includes("connecting")) return { level: "warning", text: "Connecting", dot: "warning" };
+  return { level: "critical", text: "Offline", dot: "critical" };
+}
+
+function renderShell() {
+  const c = connState(), s = app.live;
+  $("topBadge").outerHTML = `<span class="badge b-${c.level}" id="topBadge">${I[c.level] || ""}${esc(c.text)}</span>`;
+  $("sideDot").className = "dot " + c.dot;
+  $("sideState").textContent = c.text;
+  $("sideMeta").textContent = s ? `${cap(s.provider) || "—"} · ${s.network_type || "—"}${s.lte.band ? " B" + s.lte.band : ""}` : "192.168.0.1";
+  const stale = app.updated && (Date.now() / 1000 - app.updated > 20);
+  const show = !app.reachable || (app.error && (!app.live || stale));
+  $("unreachable").hidden = !show;
+  if (show) $("unreachable").innerHTML = `${I.critical}<div><b>Can't reach the router at 192.168.0.1.</b> Make sure this phone is on the router's Wi-Fi. ${app.reachable ? "" : "The local server isn't answering either — run <span class=\"mono\">~/router-tool/start.sh</span> in Termux."}<div style="opacity:.8;margin-top:2px">${esc(app.error || "")}</div></div>`;
+  document.querySelectorAll(".content > section").forEach(sec => sec.classList.toggle("fade", show && !!app.live));
+}
+
+function renderOverview() {
+  const s = app.live, d = app.details;
+  const c = connState();
+  if (s) {
+    $("ovOperator").textContent = cap(s.provider) || "No network";
+    $("ovBadge").outerHTML = `<span class="badge b-${c.level}" id="ovBadge">${I[c.level] || ""}${esc(c.text)}</span>`;
+    const L = s.lte, mode = MODE_INFO[s.mode] ? MODE_INFO[s.mode][0] : s.mode;
+    $("ovMeta").textContent = [s.network_type === "LTE" ? "4G LTE" : s.network_type, L.band ? `Band ${L.band} · ${lteSub(+L.band)}` : null, mode].filter(Boolean).join(" · ");
+    const chips = [];
+    if (L.enb != null) chips.push(["Tower", `${L.enb}`], ["Sector", `${L.sector}`]);
+    if (L.pci != null) chips.push(["PCI", L.pci]);
+    if (L.earfcn) chips.push(["EARFCN", L.earfcn]);
+    chips.push(["Lock", s.locks.lte.length >= app.lteBands.length ? "All 4G bands" : s.locks.lte.map(lteLabel).join(" + ")]);
+    setHTML($("ovChips"), chips.map(([k, v]) => `<span class="chip">${esc(k)} <b>${esc(v)}</b></span>`).join(""));
+    $("heroDown").innerHTML = `${fmtMbps(s.rx_mbps)}<small>Mbps</small>`;
+    $("heroUp").innerHTML = `${fmtMbps(s.tx_mbps)}<small>Mbps</small>`;
+  }
+  // throughput
+  const h = app.hist, times = h.map(p => p.t);
+  if (app.view === "chart") {
+    drawChart($("thrChart"), {
+      times, height: 210, zero: true, minTop: 1, area: true, endLabels: true, unit: "Mbps", fmt: fmtMbps,
+      label: "Download and upload throughput, last 10 minutes",
+      series: [{ name: "Download", cls: "s1", dot: "d1", key: "k1", values: h.map(p => p.rx) },
+               { name: "Upload", cls: "s2", dot: "d2", key: "k2", values: h.map(p => p.tx) }],
+    });
+  } else {
+    const rows = h.slice(-30).reverse().map(p => `<tr><td>${fmtClock(p.t, true)}</td><td>${fmtMbps(p.rx)}</td><td>${fmtMbps(p.tx)}</td><td>${p.band ? "B" + esc(p.band) : "—"}</td></tr>`).join("");
+    $("thrTable").innerHTML = `<table class="tbl"><thead><tr><th>Time</th><th>Download (Mbps)</th><th>Upload (Mbps)</th><th>Band</th></tr></thead><tbody>${rows || '<tr><td colspan="4" class="muted">Collecting data…</td></tr>'}</tbody></table>`;
+  }
+  $("thrChartWrap").hidden = app.view !== "chart"; $("thrTable").hidden = app.view !== "table";
+  // signal tiles
+  const tiles = [
+    ["rsrp", "Signal strength", "RSRP", "dBm", 0, 6],
+    ["rsrq", "Signal quality", "RSRQ", "dB", 0, 4],
+    ["sinr", "Clean signal", "SINR", "dB", 1, 6],
+  ];
+  const tileHost = $("sigTiles");
+  if (!tileHost.children.length) tileHost.innerHTML = tiles.map(([k]) => `<div class="card tile" id="tile-${k}"></div>`).join("");
+  for (const [k, name, abbr, unit, dp, span] of tiles) {
+    const v = s ? s.lte[k] : null, g = grade(k, v);
+    const vals = h.map(p => p[k]).filter(x => x != null);
+    const range = vals.length ? `${fmtNum(Math.min(...vals), dp)} to ${fmtNum(Math.max(...vals), dp)} ${unit}` : "—";
+    const el = $("tile-" + k);
+    if (!el.querySelector(".chart")) el.innerHTML = `<div class="top"><span class="label">${name} <span class="muted">${abbr}</span></span><span class="bd"></span></div>
+      <div class="val"></div><div class="chart" style="height:44px"></div><div class="cap"></div>`;
+    el.querySelector(".bd").innerHTML = badge(g.level, g.label);
+    el.querySelector(".val").innerHTML = `${fmtNum(v, dp)}<small>${unit}</small>`;
+    el.querySelector(".cap").textContent = `Last 10 min: ${range}`;
+    drawChart(el.querySelector(".chart"), {
+      times, height: 44, compact: true, minSpan: span, unit, fmt: v => fmtNum(v, dp), label: `${name} trend`,
+      series: [{ name: abbr, cls: "sm", dot: "da", values: h.map(p => p[k]) }],
+    });
+  }
+  // 5G
+  const nr = s && s.nr;
+  $("nrCard").hidden = !(nr && nr.band);
+  if (nr && nr.band) {
+    const g = grade("sinr", nr.sinr);
+    $("nrCard").innerHTML = `<div class="card-h"><h2>5G n${esc(nr.band)}</h2>${badge(g.level, g.label)}</div>
+      <div class="stats"><div><div class="label">RSRP</div><div class="val">${fmtNum(nr.rsrp)}<small>dBm</small></div></div>
+      <div><div class="label">RSRQ</div><div class="val">${fmtNum(nr.rsrq)}<small>dB</small></div></div>
+      <div><div class="label">SINR</div><div class="val">${fmtNum(nr.sinr, 1)}<small>dB</small></div></div></div>`;
+  }
+  // usage
+  if (d) {
+    const u = d.usage, [rx, rxu] = fmtBytes(u.month_rx), [tx, txu] = fmtBytes(u.month_tx);
+    $("usageStats").innerHTML = `<div><div class="label">Downloaded</div><div class="val">${rx}<small>${rxu}</small></div></div>
+      <div><div class="label">Uploaded</div><div class="val">${tx}<small>${txu}</small></div></div>
+      <div><div class="label">Time online</div><div class="val">${fmtDur(u.month_time)}</div></div>`;
+    const [srx, srxu] = fmtBytes(u.session_rx);
+    $("usageSession").textContent = u.session_time != null ? `This session: ${srx} ${srxu} in ${fmtDur(u.session_time)}` : "";
+    const dev = d.devices;
+    setHTML($("ovDevices"), dev.length ? dev.slice(0, 4).map(deviceRow).join("") + (dev.length > 4 ? `<li class="muted" style="justify-content:center">+ ${dev.length - 4} more</li>` : "")
+      : `<li class="muted">No devices connected</li>`);
+  }
+}
+
+function deviceRow(x) {
+  const isPhone = /phone|android|iphone|galaxy|honor|itel|redmi|vivo|oppo|huawei|^v\d{4}|^sm-|pixel/i.test(x.name || "");
+  return `<li><div class="avatar">${isPhone ? I.phone : I.laptop}</div>
+    <div class="li-main"><b>${esc(x.name || "Unknown device")}</b><span class="mono">${esc(x.ip)} · ${esc(x.mac)}</span></div>
+    <div class="li-side"><span class="badge">${esc(x.kind)}</span><span>${fmtDur(x.seconds)}</span></div></li>`;
+}
+
+// ----- bands -----
+function syncSel() {
+  const s = app.live; if (!s) return;
+  app.sel = { mode: s.mode, lte: new Set(s.locks.lte), nrAny: s.locks.nr_all, nr: new Set(s.locks.nr_all ? [] : s.locks.nr) };
+}
+function isDirty() {
+  const s = app.live; if (!s) return false;
+  const a = app.sel;
+  return a.mode !== s.mode || !setsEqual(a.lte, new Set(s.locks.lte)) || a.nrAny !== s.locks.nr_all ||
+    (!a.nrAny && !setsEqual(a.nr, new Set(s.locks.nr)));
+}
+function summary(sel) {
+  const m = MODE_INFO[sel.mode] ? MODE_INFO[sel.mode][0] : sel.mode;
+  const lte = sel.lte.size >= app.lteBands.length ? "all 4G bands" : [...sel.lte].sort((a, b) => a - b).map(lteLabel).join(" + ") || "no 4G band";
+  const nr = sel.nrAny ? "any 5G band" : [...sel.nr].sort((a, b) => a - b).map(b => "n" + b).join(" + ");
+  return `${m} · ${lte} · ${nr}`;
+}
+function renderBands() {
+  const s = app.live, sel = app.sel;
+  setHTML($("modeOpts"), Object.entries(MODE_INFO).map(([v, [t, d]]) =>
+    `<button class="opt" role="radio" data-mode="${v}" aria-checked="${sel.mode === v}"><b>${t}</b><span>${d}</span></button>`).join(""));
+  const serving = s && s.lte.band ? +s.lte.band : null;
+  setHTML($("lteGrid"), app.lteBands.map(b =>
+    `<button class="band" data-lte="${b}" aria-pressed="${sel.lte.has(b)}"><span class="ck">${I.check}</span><b>${lteLabel(b)}</b><span>${lteSub(b)} · ${LTE_INFO[b] ? LTE_INFO[b][1] : ""}</span>${b === serving ? '<span class="serving">In use</span>' : ""}</button>`).join(""));
+  $("nrAny").setAttribute("aria-checked", sel.nrAny);
+  $("nrGrid").classList.toggle("off", sel.nrAny);
+  const nrServing = s && s.nr.band ? +s.nr.band : null;
+  setHTML($("nrGrid"), Object.keys(NR_INFO).map(Number).map(b =>
+    `<button class="band" data-nr="${b}" aria-pressed="${!sel.nrAny && sel.nr.has(b)}"><span class="ck">${I.check}</span><b>n${b}</b><span>${NR_INFO[b]} MHz</span>${b === nrServing ? '<span class="serving">In use</span>' : ""}</button>`).join(""));
+  renderProfiles();
+}
+function renderProfiles() {
+  const s = app.live, key = s && s.sim.mccmnc ? s.sim.key : null;
+  const entries = Object.entries(app.profiles);
+  setHTML($("profileList"), entries.length ? entries.map(([k, p]) => {
+    const cur = k === key;
+    const sel = { mode: p.mode, lte: new Set(p.lte), nrAny: p.nr === "all", nr: new Set(p.nr === "all" ? [] : p.nr) };
+    return `<li><div class="avatar">${I.sim}</div>
+      <div class="li-main"><b>${esc(p.name)} ${cur ? '<span class="badge b-accent" style="margin-left:6px">In router</span>' : ""}</b>
+      <span>${esc(summary(sel))} · saved ${esc(fmtDate(p.saved))}</span></div>
+      <div class="actions"><button class="btn btn-sm" data-papply="${esc(k)}">Apply</button><button class="btn btn-sm btn-ghost" data-pdel="${esc(k)}" aria-label="Delete">Delete</button></div></li>`;
+  }).join("") : `<li class="muted">Nothing saved yet. Set up bands for the SIM that's in the router, apply them, then save here.</li>`);
+  $("saveProfile").disabled = !key;
+  $("profileHint").textContent = key ? `SIM in router: ${cap(s.sim.spn) || s.sim.home_operator} (${s.sim.mccmnc.slice(0, 3)}-${s.sim.mccmnc.slice(3)})` : "No SIM detected";
+}
+function renderSavebar() {
+  const dirty = isDirty() && app.page === "bands";
+  $("savebar").hidden = !dirty;
+  if (dirty) $("saveSummary").textContent = summary(app.sel);
+}
+
+// ----- scan -----
+function renderScan() {
+  const sc = app.scan || {}, running = !!sc.running;
+  $("scanSetup").hidden = running;
+  $("scanRun").hidden = !running;
+  setHTML($("scanGrid"), app.lteBands.map(b =>
+    `<button class="band" data-scan="${b}" aria-pressed="${app.scanSel.has(b)}"><span class="ck">${I.check}</span><b>${lteLabel(b)}</b><span>${lteSub(b)}</span></button>`).join(""));
+  document.querySelectorAll("#dwellSeg button").forEach(b => b.setAttribute("aria-pressed", +b.dataset.dwell === app.dwell));
+  $("scan5g").setAttribute("aria-checked", app.check5g);
+  const secs = app.scanSel.size * (app.dwell + 4) + (app.check5g ? Math.max(app.dwell, 45) + 10 : 0) + 15;
+  $("scanEta").textContent = Math.max(1, Math.round(secs / 60));
+  $("scanStart").disabled = !app.scanSel.size;
+  if (running) {
+    $("scanStep").textContent = sc.step || "Working…";
+    $("scanCount").textContent = `${sc.done || 0} of ${sc.total || 0} bands`;
+    $("scanBar").style.width = (sc.total ? Math.round(100 * (sc.done || 0) / sc.total) : 0) + "%";
+    $("scanLive").textContent = sc.live ? `Now on B${sc.live.band}: RSRP ${fmtNum(sc.live.rsrp)} dBm · SINR ${fmtNum(sc.live.sinr, 1)} dB` : "Waiting for the router to attach…";
+  }
+  const shown = running ? sc : (app.shownScan || (sc.started ? sc : app.pastScans[0]));
+  renderScanResults(shown, running);
+  setHTML($("pastScans"), app.pastScans.length ? app.pastScans.map((p, i) => {
+    const best = p.best && p.best.length ? p.best.map(lteLabel).join(", ") : "none found";
+    return `<li style="cursor:pointer" data-past="${i}"><div class="avatar">${I.scan}</div>
+      <div class="li-main"><b>${esc(fmtDate(p.finished || p.started))} · ${esc(cap(p.sim_name) || p.sim_key || "SIM")}</b>
+      <span>${(p.results || []).length} bands tested · best ${esc(best)}${p.error ? " · failed" : ""}</span></div>
+      <div class="li-side"><span class="btn btn-sm">View</span></div></li>`;
+  }).join("") : `<li class="muted">No scans yet.</li>`);
+}
+function renderScanResults(sc, running) {
+  const box = $("scanResults");
+  const rows = sc && sc.results ? [...sc.results] : [];
+  if (!rows.length && !(sc && sc.error)) { box.hidden = true; return; }
+  box.hidden = false;
+  rows.sort((a, b) => (b.score ?? -999) - (a.score ?? -999));
+  const found = rows.filter(r => r.score != null);
+  const max = Math.max(1, ...found.map(r => r.score));
+  const min = Math.min(0, ...found.map(r => r.score));
+  let h = `<div class="card-h"><h2>${running ? "Results so far" : "Results"}</h2><span class="sub">${esc(cap(sc.sim_name) || "")}${sc.finished ? " · " + esc(fmtDate(sc.finished)) : ""}</span></div>`;
+  if (sc.error) h += `<div class="card-b"><div class="callout crit">${I.critical}<div><b>Scan failed.</b> ${esc(sc.error)}</div></div></div>`;
+  if (!running && found.length) {
+    const b = found[0];
+    h += `<div class="card-b" style="padding-bottom:4px"><div class="callout" style="align-items:center;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px"><b>Best here: ${lteLabel(b.band)}</b> (${lteSub(b.band)}), score ${b.score}.${sc.applied ? ` Router is now on ${esc(sc.applied)}.` : ""}</div>
+      <div class="actions"><button class="btn btn-sm" data-use="${b.band}">Use ${lteLabel(b.band)}</button>
+      ${found[1] ? `<button class="btn btn-sm btn-primary" data-use="${b.band},${found[1].band}">Use ${lteLabel(b.band)} + ${lteLabel(found[1].band)}</button>` : ""}</div></div></div>`;
+  }
+  h += `<ul class="ranks" style="margin-top:6px">` + rows.map(r => r.found && r.score != null
+    ? `<li><div class="name"><b>${lteLabel(r.band)}</b><span>${lteSub(r.band)}</span></div>
+        <div class="meter" role="img" aria-label="Score ${r.score}"><i style="width:${Math.max(4, (r.score - min) / (max - min) * 100)}%"></i></div>
+        <div class="score">${r.score}</div>
+        <div class="detail"><span>RSRP ${fmtNum(r.rsrp)} dBm</span><span>RSRQ ${fmtNum(r.rsrq)} dB</span><span>SINR ${fmtNum(r.sinr, 1)} dB</span>
+        ${r.enb != null ? `<span>Tower ${r.enb}</span>` : ""}${!running ? `<button class="btn btn-sm" data-use="${r.band}">Use</button>` : ""}</div></li>`
+    : `<li class="none"><div class="name"><b>${lteLabel(r.band)}</b><span>${lteSub(r.band)}</span></div><div class="meter"></div><div class="score muted">—</div>
+        <div class="detail"><span>No signal on this band here</span></div></li>`).join("") + `</ul>`;
+  if (sc.nr) h += `<div class="card-f">${sc.nr.found ? `5G found: <b>n${esc(sc.nr.band)}</b>, RSRP ${fmtNum(sc.nr.rsrp)} dBm, SINR ${fmtNum(sc.nr.sinr, 1)} dB (anchored on B${esc(sc.nr.anchor_band)}). Set the mode to Automatic on the Bands page to use it.` : "5G check: no 5G signal found here."}</div>`;
+  h += `<div class="card-f">Score = SINR + 0.3 × (RSRP + 100) + 0.3 × (RSRQ + 10). Higher is better; SINR counts most because it drives speed.</div>`;
+  box.innerHTML = h;
+}
+async function loadPastScans() {
+  try { const j = await api("/api/scans"); app.pastScans = j.scans; renderScan(); } catch (e) { /* page still works */ }
+}
+
+// ----- devices & system -----
+function renderDevices() {
+  const d = app.details; if (!d) return;
+  $("devSub").textContent = `${d.devices.length} connected right now`;
+  setHTML($("devList"), d.devices.length ? d.devices.map(deviceRow).join("") : `<li class="muted">No devices connected</li>`);
+}
+function dl(rows) { return rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join(""); }
+function renderSystem() {
+  const s = app.live, d = app.details;
+  if (d) {
+    const y = d.system;
+    $("sysRouter").innerHTML = dl([["Model", "ZTE MC801A"], ["Firmware", `<span class="mono">${esc(y.firmware)}</span>`], ["Hardware", esc(y.hardware)],
+      ["Uptime", fmtDur(y.uptime)], ["LAN address", `<span class="mono">${esc(y.lan_ip)}</span>`], ["Public (WAN) IP", `<span class="mono">${esc(y.wan_ip || "—")}</span>`],
+      ...(y.wan_ipv6 ? [["IPv6", `<span class="mono">${esc(y.wan_ipv6)}</span>`]] : [])]);
+    $("sysTemps").innerHTML = Object.entries(y.temps).map(([k, v]) => {
+      const lvl = v == null ? "" : v >= 80 ? "crit" : v >= 65 ? "warn" : "";
+      const g = v == null ? "" : v >= 80 ? badge("critical", "Hot") : v >= 65 ? badge("warning", "Warm") : "";
+      return `<div class="temp-row"><span class="sub">${esc(k)}</span><div class="meter"><i class="${lvl}" style="width:${v == null ? 0 : Math.min(100, v)}%"></i></div><b>${v == null ? "—" : v + " °C"}</b></div>${g ? `<div style="text-align:right;margin:-4px 0 4px">${g}</div>` : ""}`;
+    }).join("") + `<div class="cap muted" style="font-size:12px;margin-top:6px">Bar runs from 0 to 100 °C. Above 65 °C is warm, above 80 °C is hot.</div>`;
+    const w = d.wifi;
+    const onoff = on => on ? badge("good", "On") : badge("neutral", "Off");
+    $("sysWifi").innerHTML = dl([["2.4 GHz", `${esc(w.ssid_24 || "—")} ${onoff(w.on_24)}`], ["5 GHz", `${esc(w.ssid_5 || "—")} ${onoff(w.on_5)}`],
+      ["Security", esc((w.security || "—").replace("PSK", "-Personal"))], ["Connected devices", String(d.devices.length)]]);
+  }
+  if (s) {
+    const imei = d && d.system.imei_tail ? `•••• ${esc(d.system.imei_tail)}` : "—";
+    $("sysSim").innerHTML = dl([["Network", esc(cap(s.provider) || "—")], ["SIM name", esc(cap(s.sim.spn) || "—")],
+      ["Network code", s.sim.mccmnc ? `${esc(s.sim.mccmnc.slice(0, 3))}-${esc(s.sim.mccmnc.slice(3))} · ${esc(s.sim.home_operator)}` : "—"],
+      ["APN", `<span class="mono">${esc(s.apn || "—")}</span>`], ["APN profile", esc(s.apn_profile || "—")],
+      ["Mode", esc(MODE_INFO[s.mode] ? MODE_INFO[s.mode][0] : s.mode)], ["IMEI", imei]]);
+  }
+}
+
+function render() {
+  renderShell();
+  if (app.page === "overview") renderOverview();
+  if (app.page === "bands") renderBands();
+  if (app.page === "scan") renderScan();
+  if (app.page === "devices") renderDevices();
+  if (app.page === "system") renderSystem();
+  renderSavebar();
+}
+
+// ---------- polling ----------
+let pollTimer;
+async function poll() {
+  clearTimeout(pollTimer);
+  try {
+    const j = await api(`/api/live?since=${app.lastT}`);
+    app.reachable = true; app.error = j.error; app.updated = j.updated;
+    app.details = j.details || app.details; app.profiles = j.profiles; app.lteBands = j.lte_bands;
+    if (j.status) app.live = j.status;
+    if (j.history.length) {
+      if (j.history[0].t < app.lastT) app.hist = [];   // server restarted
+      app.hist.push(...j.history); app.hist = app.hist.slice(-200);
+      app.lastT = app.hist[app.hist.length - 1].t;
+    }
+    const wasRunning = app.wasScanning;
+    app.scan = j.scan || {}; app.wasScanning = !!app.scan.running;
+    if (wasRunning && !app.scan.running) { app.shownScan = null; loadPastScans(); toast(app.scan.error ? "Scan failed: " + app.scan.error : "Scan finished.", app.scan.error ? "crit" : "good"); }
+    if (!app.synced || !isDirty()) { syncSel(); app.synced = !!app.live; }
+  } catch (e) {
+    app.reachable = false; app.error = e.message;
+  }
+  render();
+  pollTimer = setTimeout(poll, document.hidden ? 15000 : 3000);
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(render, 120); });
+
+// ---------- events ----------
+document.addEventListener("click", e => {
+  const t = e.target.closest("button, li[data-past]"); if (!t) return;
+  const d = t.dataset;
+  if (d.view) { app.view = d.view; document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === app.view)); render(); }
+  else if (d.mode) { app.sel.mode = d.mode; render(); }
+  else if (d.lte) { const b = +d.lte; app.sel.lte.has(b) ? app.sel.lte.delete(b) : app.sel.lte.add(b); render(); }
+  else if (d.nr) { const b = +d.nr; app.sel.nrAny = false; app.sel.nr.has(b) ? app.sel.nr.delete(b) : app.sel.nr.add(b); if (!app.sel.nr.size) app.sel.nrAny = true; render(); }
+  else if (d.scan) { const b = +d.scan; app.scanSel.has(b) ? app.scanSel.delete(b) : app.scanSel.add(b); renderScan(); }
+  else if (d.dwell) { app.dwell = +d.dwell; renderScan(); }
+  else if (d.use) useBands(t, d.use.split(",").map(Number));
+  else if (d.papply) applyProfile(t, d.papply);
+  else if (d.pdel) deleteProfile(d.pdel);
+  else if (d.past != null) { app.shownScan = app.pastScans[+d.past]; renderScan(); $("scanResults").scrollIntoView({ behavior: "smooth", block: "start" }); }
+});
+$("nrAny").onclick = () => { app.sel.nrAny = !app.sel.nrAny; if (app.sel.nrAny) app.sel.nr.clear(); render(); };
+$("lteAll").onclick = () => { app.sel.lte = new Set(app.lteBands); render(); };
+$("lteNone").onclick = () => { app.sel.lte.clear(); render(); };
+$("discard").onclick = () => { syncSel(); render(); };
+$("apply").onclick = () => {
+  if (!app.sel.lte.size) return toast("Pick at least one 4G band.", "crit");
+  applySettings($("apply"), { mode: app.sel.mode, lte: [...app.sel.lte], nr: app.sel.nrAny ? "all" : [...app.sel.nr] });
+};
+async function applySettings(btn, body, label = "Settings applied") {
+  await withBusy(btn, async () => {
+    await api("/api/apply", body);
+    const s = app.live;   // optimistic: show the new state until the router confirms it
+    if (s) {
+      if (body.mode) s.mode = body.mode;
+      if (body.lte) s.locks.lte = body.lte === "all" ? [...app.lteBands] : [...body.lte].sort((a, b) => a - b);
+      if (body.nr) { s.locks.nr_all = body.nr === "all"; s.locks.nr = body.nr === "all" ? s.locks.nr : body.nr; }
+    }
+    syncSel(); render();
+    toast(`${label}. The router can take up to 30 seconds to reconnect.`);
+    setTimeout(poll, 1500);
+  });
+}
+function useBands(btn, bands) { applySettings(btn, { lte: bands }, `Locked to ${bands.map(lteLabel).join(" + ")}`); }
+function applyProfile(btn, key) {
+  const p = app.profiles[key]; if (!p) return;
+  applySettings(btn, { mode: p.mode, lte: p.lte, nr: p.nr }, `Applied “${p.name}”`);
+}
+async function deleteProfile(key) {
+  try { const j = await api("/api/profile", { key, delete: true }); app.profiles = j.profiles; render(); toast("Saved setup deleted."); }
+  catch (e) { toast(e.message, "crit"); }
+}
+$("saveProfile").onclick = () => withBusy($("saveProfile"), async () => {
+  const s = app.live; if (!s) return;
+  const j = await api("/api/profile", { key: s.sim.key, name: cap(s.sim.spn) || s.sim.home_operator,
+    lte: s.locks.lte, nr: s.locks.nr_all ? "all" : s.locks.nr, mode: s.mode });
+  app.profiles = j.profiles; render(); toast("Saved for this SIM.");
+});
+const reconnect = btn => withBusy(btn, async () => { await api("/api/reconnect", {}); toast("Reconnected. Signal values refresh in a few seconds."); poll(); });
+$("ovReconnect").onclick = () => reconnect($("ovReconnect"));
+$("sysReconnect").onclick = () => reconnect($("sysReconnect"));
+function askReboot() {
+  $("rebootBox").innerHTML = `<span class="sub">Are you sure?</span><button class="btn btn-sm" id="rebootNo">Cancel</button><button class="btn btn-sm btn-danger solid" id="rebootYes">Reboot now</button>`;
+  $("rebootNo").onclick = resetReboot;
+  $("rebootYes").onclick = () => withBusy($("rebootYes"), async () => {
+    await api("/api/reboot", {});
+    toast("Rebooting. Wi-Fi comes back in about a minute.");
+    resetReboot();
+  });
+}
+function resetReboot() {
+  $("rebootBox").innerHTML = `<button class="btn btn-danger" id="rebootAsk">Reboot</button>`;
+  $("rebootAsk").onclick = askReboot;
+}
+$("rebootAsk").onclick = askReboot;
+$("scanAll").onclick = () => { app.scanSel = new Set(app.lteBands); renderScan(); };
+$("scanNone").onclick = () => { app.scanSel.clear(); renderScan(); };
+$("scan5g").onclick = () => { app.check5g = !app.check5g; renderScan(); };
+$("scanStart").onclick = () => withBusy($("scanStart"), async () => {
+  await api("/api/scan", { bands: [...app.scanSel].sort((a, b) => a - b), dwell: app.dwell, check5g: app.check5g, finish: $("scanFinish").value });
+  app.shownScan = null; app.wasScanning = true; toast("Scan started."); poll();
+});
+$("scanStop").onclick = () => withBusy($("scanStop"), async () => { await api("/api/scan/stop", {}); toast("Stopping after the current band…"); });
+
+route();
+poll();
+</script>
+</body>
+</html>

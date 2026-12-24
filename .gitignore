@@ -1,0 +1,12 @@
+# Holds the router admin password: copy config.example.json to config.json
+config.json
+
+# Runtime files
+server.log
+server.pid
+profiles.json
+scans/
+__pycache__/
+
+# Pages saved from the router by capture.sh (the router's own firmware files)
+capture/
